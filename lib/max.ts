@@ -130,5 +130,5 @@ export async function downloadAttachment(item: ParsedAttachment): Promise<Downlo
     const resolved = item.token ? await fetchMaxVideoUrl(item.token) : "";
     if (resolved) url = resolved;
   }
-  return downloadAllowedUrl(url, readSecret("MAX_BOT_TOKEN") || undefined, item.filename);
+  return downloadAllowedUrl(url, item.filename);
 }

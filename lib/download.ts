@@ -48,7 +48,6 @@ function filenameFrom(url: URL, fallback: string, contentType: string): string {
 
 export async function downloadAllowedUrl(
   rawUrl: string,
-  authToken?: string,
   fallbackName = "attachment",
 ): Promise<DownloadResult> {
   let current = rawUrl;
@@ -65,15 +64,11 @@ export async function downloadAllowedUrl(
       return { error: "unknown_host" };
     }
 
-    const headers: Record<string, string> = {};
-    if (authToken) headers.Authorization = authToken;
-
     let response: Response;
     try {
       response = await fetch(url, {
         method: "GET",
         redirect: "manual",
-        headers,
         signal: AbortSignal.timeout(8000),
       });
     } catch {
