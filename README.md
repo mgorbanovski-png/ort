@@ -21,7 +21,7 @@ Set these as Cursor app secrets. Do not paste values into chat or commit them.
 
 If Telegram or MAX tokens are unset, the app runs in mock mode: webhooks are parsed, nothing is fetched or sent.
 
-On the published host a webhook secret is required. Requests without a matching `X-Max-Bot-Api-Secret` header are rejected. The webhook is rate-limited (30 requests / minute / IP).
+On the published host a webhook secret is required. Requests without a matching `X-Max-Bot-Api-Secret` header are rejected. The webhook is rate-limited (30 requests / minute).
 
 ## Subscribe the MAX bot
 
