@@ -4,7 +4,7 @@ Forwards MAX messenger updates to a Telegram chat. Photos and files are download
 
 ## Endpoints
 
-- `GET /health` — liveness and whether secrets are set (booleans only)
+- `GET /health` — liveness only (`{"ok":true}`)
 - `POST /api/max/webhook` — MAX webhook
 - `POST /webhook` — alias
 

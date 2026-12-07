@@ -30,18 +30,26 @@ export async function handleMaxWebhook(request: Request): Promise<Response> {
     return json({ error: "method_not_allowed" }, 405);
   }
 
-  const limited = checkRateLimit(request);
+  const secret = checkWebhookSecret(request);
+  if (!secret.ok) {
+    const unauth = checkRateLimit("unauth", 60);
+    if (!unauth.ok) {
+      return json(
+        { error: "rate_limited" },
+        429,
+        { "retry-after": String(unauth.retryAfterSec) },
+      );
+    }
+    return json({ error: secret.error }, secret.status);
+  }
+
+  const limited = checkRateLimit("webhook");
   if (!limited.ok) {
     return json(
       { error: "rate_limited" },
       429,
       { "retry-after": String(limited.retryAfterSec) },
     );
-  }
-
-  const secret = checkWebhookSecret(request);
-  if (!secret.ok) {
-    return json({ error: secret.error }, secret.status);
   }
 
   const raw = await request.arrayBuffer().catch(() => null);
