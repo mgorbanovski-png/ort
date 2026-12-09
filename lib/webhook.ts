@@ -32,17 +32,13 @@ export async function handleMaxWebhook(request: Request): Promise<Response> {
 
   const secret = checkWebhookSecret(request);
   if (!secret.ok) {
-    const unauth = checkRateLimit("unauth", 60);
+    const unauth = checkRateLimit("unauth", 10);
     if (!unauth.ok) {
       return json(
         { error: "rate_limited" },
         429,
         { "retry-after": String(unauth.retryAfterSec) },
       );
-    }
-    const notice = checkRateLimit("unauth-notice", 1);
-    if (notice.ok && !isMock()) {
-      await sendTelegramText(`MAX вызвал Ort, отказ: ${secret.error}`);
     }
     return json({ error: secret.error }, secret.status);
   }
