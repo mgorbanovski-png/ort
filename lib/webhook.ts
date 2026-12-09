@@ -126,7 +126,7 @@ export async function handleMaxWebhook(request: Request): Promise<Response> {
   }
 
   for (const item of parsed.attachments) {
-    const file = await downloadAttachment(item);
+    const file = await downloadAttachment(item, parsed.mid);
     if ("error" in file) {
       failures.push(file.error);
       continue;

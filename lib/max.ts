@@ -8,6 +8,7 @@ export type ParsedAttachment = {
   url: string;
   filename: string;
   token?: string;
+  photoId?: string;
 };
 
 export type ParsedUpdate = {
@@ -39,28 +40,44 @@ function payloadUrl(payload: Record<string, unknown> | null): string {
   return asString(payload.url);
 }
 
+function idString(value: unknown): string {
+  if (typeof value === "string" && /^\d{1,20}$/.test(value)) return value;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return String(value);
+  return "";
+}
+
+function mediaKind(type: string): MediaKind | null {
+  if (type === "image") return "image";
+  if (type === "video") return "video";
+  if (type === "audio") return "audio";
+  if (type === "file") return "file";
+  return null;
+}
+
+function filenameFor(kind: MediaKind, item: Record<string, unknown>): string {
+  if (kind === "image") return "photo.jpg";
+  if (kind === "video") return "video.mp4";
+  if (kind === "audio") return "audio.mp3";
+  return asString(item.filename) || "file.bin";
+}
+
 function parseAttachment(raw: unknown): ParsedAttachment | null {
   const item = asRecord(raw);
   if (!item) return null;
-  const type = asString(item.type);
+  const kind = mediaKind(asString(item.type));
   const payload = asRecord(item.payload);
+  if (!kind || !payload) return null;
   const url = payloadUrl(payload);
-  if (!url) return null;
-  const token = asString(payload?.token);
-  if (type === "image") {
-    return { kind: "image", url, filename: "photo.jpg", token };
-  }
-  if (type === "video") {
-    return { kind: "video", url, filename: "video.mp4", token };
-  }
-  if (type === "audio") {
-    return { kind: "audio", url, filename: "audio.mp3", token };
-  }
-  if (type === "file") {
-    const filename = asString(item.filename) || "file.bin";
-    return { kind: "file", url, filename, token };
-  }
-  return null;
+  const token = asString(payload.token);
+  const photoId = idString(payload.photo_id);
+  if (!url && !token && !photoId) return null;
+  return {
+    kind,
+    url,
+    filename: filenameFor(kind, item),
+    token: token || undefined,
+    photoId: photoId || undefined,
+  };
 }
 
 export function parseMaxUpdate(body: unknown): ParsedUpdate | { error: string } {
@@ -124,11 +141,64 @@ export async function fetchMaxVideoUrl(token: string): Promise<string> {
   );
 }
 
-export async function downloadAttachment(item: ParsedAttachment): Promise<DownloadedFile | { error: string }> {
+function safeMessageId(mid: string): string {
+  const value = mid.trim();
+  return /^[A-Za-z0-9._-]{1,128}$/.test(value) ? value : "";
+}
+
+function attachmentsFrom(data: unknown): unknown[] {
+  const root = asRecord(data);
+  if (!root) return [];
+  const entries = Array.isArray(root.messages) ? root.messages : [root.message ?? root];
+  const found: unknown[] = [];
+  for (const entry of entries) {
+    const message = asRecord(entry);
+    if (!message) continue;
+    const body = asRecord(message.body) ?? message;
+    if (Array.isArray(body.attachments)) found.push(...body.attachments);
+  }
+  return found;
+}
+
+async function maxGet(path: string): Promise<unknown> {
+  const auth = readSecret("MAX_BOT_TOKEN");
+  if (!auth) return null;
+  try {
+    const response = await fetch(`https://platform-api2.max.ru${path}`, {
+      headers: { Authorization: auth },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return null;
+    return await response.json().catch(() => null);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchMessageMediaUrl(mid: string, item: ParsedAttachment): Promise<string> {
+  const messageId = safeMessageId(mid);
+  if (!messageId) return "";
+  const data = await maxGet(`/messages/${encodeURIComponent(messageId)}`);
+  const parsed = attachmentsFrom(data)
+    .map((raw) => parseAttachment(raw))
+    .filter((entry): entry is ParsedAttachment => entry !== null && entry.kind === item.kind && entry.url !== "");
+  const byToken = item.token ? parsed.find((entry) => entry.token === item.token) : undefined;
+  if (byToken) return byToken.url;
+  const byPhoto = item.photoId ? parsed.find((entry) => entry.photoId === item.photoId) : undefined;
+  if (byPhoto) return byPhoto.url;
+  return parsed.length === 1 ? parsed[0].url : "";
+}
+
+export async function downloadAttachment(
+  item: ParsedAttachment,
+  mid = "",
+): Promise<DownloadedFile | { error: string }> {
   let url = item.url;
-  if (item.kind === "video") {
-    const resolved = item.token ? await fetchMaxVideoUrl(item.token) : "";
+  if (item.kind === "video" && item.token) {
+    const resolved = await fetchMaxVideoUrl(item.token);
     if (resolved) url = resolved;
   }
+  if (!url) url = await fetchMessageMediaUrl(mid, item);
+  if (!url) return { error: "no_url" };
   return downloadAllowedUrl(url, item.filename);
 }
