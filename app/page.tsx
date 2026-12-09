@@ -75,8 +75,8 @@ export default function Page() {
           <li>
             <strong>Webhook secret (required on the published host):</strong> 5–256 chars in{" "}
             <code>[A-Za-z0-9_-]</code>. Same value in <code>MAX_WEBHOOK_SECRET</code> and in MAX{" "}
-            <code>POST /subscriptions</code> as <code>secret</code>. The published app rejects
-            webhook POSTs until this is set. Local mock may omit it.
+            <code>POST /subscriptions</code> as <code>secret</code>. The app rejects webhook
+            POSTs until this is set.
             {deployed && !secrets.MAX_WEBHOOK_SECRET
               ? " This host currently requires it and will answer 401 until it is bound."
               : null}
