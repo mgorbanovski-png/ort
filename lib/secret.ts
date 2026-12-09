@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { isDeployed, readSecret } from "./config";
+import { readSecret } from "./config";
 
 const SECRET_HEADER = "x-max-bot-api-secret";
 const SECRET_PATTERN = /^[A-Za-z0-9_-]{5,256}$/;
@@ -26,11 +26,7 @@ export type SecretCheck =
 export function checkWebhookSecret(request: Request): SecretCheck {
   const expected = readSecret("MAX_WEBHOOK_SECRET");
   if (!isValidWebhookSecret(expected)) {
-    if (isDeployed()) {
-      return { ok: false, status: 401, error: "webhook_secret_required" };
-    }
-    if (expected === "") return { ok: true };
-    return { ok: false, status: 401, error: "unauthorized" };
+    return { ok: false, status: 401, error: "webhook_secret_required" };
   }
   if (!equal(webhookSecretFrom(request), expected)) {
     return { ok: false, status: 401, error: "unauthorized" };
