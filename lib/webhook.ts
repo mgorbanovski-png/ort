@@ -40,6 +40,10 @@ export async function handleMaxWebhook(request: Request): Promise<Response> {
         { "retry-after": String(unauth.retryAfterSec) },
       );
     }
+    const notice = checkRateLimit("unauth-notice", 1);
+    if (notice.ok && !isMock()) {
+      await sendTelegramText(`MAX вызвал Ort, отказ: ${secret.error}`);
+    }
     return json({ error: secret.error }, secret.status);
   }
 
